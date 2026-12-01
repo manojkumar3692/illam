@@ -13,10 +13,12 @@ import { readDocument } from "@/lib/read-document";
 export default function ImportExpenses({
   existing,
   stages,
+  accounts,
   onSave,
 }: {
   existing: Row[];
   stages: Row[];
+  accounts: string[];
   onSave: (rows: Row[]) => Promise<void>;
 }) {
   const [mode, setMode] = useState<"bill" | "statement">("bill");
@@ -203,9 +205,8 @@ export default function ImportExpenses({
                       kind: e.target.value,
                       category:
                         e.target.value === "Contribution" ? "Funding" : "Other",
-                      from:
-                        e.target.value === "Contribution" ? "" : "House fund",
-                      to: e.target.value === "Contribution" ? "House fund" : "",
+                      from: e.target.value === "Contribution" ? "" : "Owner",
+                      to: e.target.value === "Contribution" ? "Owner" : "",
                     })
                   }
                 >
@@ -273,21 +274,37 @@ export default function ImportExpenses({
               {r.kind !== "Contribution" && (
                 <label>
                   From account
-                  <input
+                  <select
+                    required
                     disabled={busy}
                     value={r.from}
                     onChange={(e) => patch(r.id, { from: e.target.value })}
-                  />
+                  >
+                    <option value="" disabled>
+                      Choose an account
+                    </option>
+                    {accounts.map((a) => (
+                      <option key={a}>{a}</option>
+                    ))}
+                  </select>
                 </label>
               )}
               {r.kind !== "Expense" && (
                 <label>
                   To account
-                  <input
+                  <select
+                    required
                     disabled={busy}
                     value={r.to}
                     onChange={(e) => patch(r.id, { to: e.target.value })}
-                  />
+                  >
+                    <option value="" disabled>
+                      Choose an account
+                    </option>
+                    {accounts.map((a) => (
+                      <option key={a}>{a}</option>
+                    ))}
+                  </select>
                 </label>
               )}
               <details>
@@ -314,7 +331,7 @@ export default function ImportExpenses({
                   date: day(),
                   party: "",
                   category: "Other",
-                  from: "House fund",
+                  from: "Owner",
                   to: "",
                   note: "",
                 },

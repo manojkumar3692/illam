@@ -6,6 +6,11 @@ const row = z
 export const projectSchema = z
   .object({
     name: z.string().trim().min(1).max(100),
+    fundAccounts: z
+      .array(z.string().trim().min(1).max(60))
+      .min(1)
+      .max(50)
+      .optional(),
     location: z.string().max(200),
     currency: z.enum(["INR", "AED", "USD", "GBP", "EUR"]),
     budget: z.number().finite().min(0).max(1e12),
@@ -39,6 +44,32 @@ export const projectSchema = z
       .default([]),
   })
   .superRefine((p, ctx) => {
+    if (p.fundAccounts) {
+      const keys = p.fundAccounts.map((n) => n.toLowerCase());
+      if (
+        !p.fundAccounts.includes("Owner") ||
+        new Set(keys).size !== keys.length ||
+        keys.some((n) =>
+          ["__proto__", "constructor", "prototype", "house fund"].includes(n),
+        )
+      )
+        ctx.addIssue({
+          code: "custom",
+          message:
+            "Fund accounts need unique names and the default Owner account.",
+        });
+      for (const t of p.transactions) {
+        if (
+          (t.kind !== "Contribution" &&
+            !p.fundAccounts.includes(String(t.from))) ||
+          (t.kind !== "Expense" && !p.fundAccounts.includes(String(t.to)))
+        )
+          ctx.addIssue({
+            code: "custom",
+            message: "Choose an existing fund account for every ledger entry.",
+          });
+      }
+    }
     const visits = new Set<string>();
     for (const a of p.attendance) {
       const key = String(a.userId) + ":" + String(a.date);

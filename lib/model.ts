@@ -1,3 +1,4 @@
+import { fundSummary } from "./fund-accounts";
 export type Row = { id: string; [key: string]: string | number };
 export type Section =
   | "transactions"
@@ -10,6 +11,7 @@ export type Section =
   | "documents"
   | "cameras";
 export type Project = {
+  fundAccounts?: string[];
   name: string;
   location: string;
   currency: string;
@@ -406,20 +408,5 @@ export function demoProject(): Project {
 }
 
 export function accountBalances(p: Project) {
-  const balances: Record<string, number> = {};
-  const adjust = (name: string, amount: number) => {
-    if (name) balances[name] = (balances[name] || 0) + amount;
-  };
-  for (const row of p.transactions) {
-    const amount = Number(row.amount);
-    if (row.kind === "Contribution")
-      adjust(String(row.to || "House fund"), amount);
-    if (row.kind === "Expense")
-      adjust(String(row.from || "House fund"), -amount);
-    if (row.kind === "Transfer") {
-      adjust(String(row.from), -amount);
-      adjust(String(row.to), amount);
-    }
-  }
-  return balances;
+  return Object.fromEntries(fundSummary(p).map((a) => [a.name, a.balance]));
 }

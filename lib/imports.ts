@@ -41,8 +41,8 @@ function draft(
     date: date || day(),
     kind,
     category: kind === "Contribution" ? "Funding" : "Other",
-    from: kind === "Contribution" ? "" : "House fund",
-    to: kind === "Contribution" ? "House fund" : "",
+    from: kind === "Contribution" ? "" : "Owner",
+    to: kind === "Contribution" ? "Owner" : "",
     note: description,
   };
 }

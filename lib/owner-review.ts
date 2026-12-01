@@ -5,11 +5,17 @@ function validateReviews(
   ownerId: string,
   now = new Date().toISOString(),
 ): Project {
-  const protectedFields = (r: Record<string, string | number>) =>
+  const protectedFields = (
+    r: Record<string, string | number>,
+    extra: string[] = [],
+  ) =>
     JSON.stringify(
       Object.fromEntries(
         Object.entries(r)
-          .filter(([key]) => !["stageId", "previousStageTitle"].includes(key))
+          .filter(
+            ([key]) =>
+              !["stageId", "previousStageTitle", ...extra].includes(key),
+          )
           .sort(([a], [b]) => a.localeCompare(b)),
       ),
     );
@@ -44,8 +50,18 @@ function validateReviews(
             "Keep the original claim unchanged. Reject it and ask for a corrected request.",
           );
     }
-    if (old.status === "Paid" && protectedFields(old) !== protectedFields(r))
+    if (
+      old.status === "Paid" &&
+      protectedFields(old, ["account"]) !== protectedFields(r, ["account"])
+    )
       throw new Error("A paid request cannot be edited.");
+    if (old.status === "Paid" && old.account !== r.account) {
+      const expense = next.transactions.find((t) => t.paymentId === r.id);
+      if (!expense || expense.from !== r.account)
+        throw new Error(
+          "Update the paid expense and request fund account together.",
+        );
+    }
     if (old.status === r.status) return r;
     if (r.status === "Paid") {
       if (old.status !== "Approved")
@@ -79,8 +95,19 @@ function validateReviews(
       );
   for (const old of previous.transactions.filter((t) => t.paymentId)) {
     const current = next.transactions.find((t) => t.id === old.id);
-    if (!current || protectedFields(current) !== protectedFields(old))
+    if (
+      !current ||
+      protectedFields(current, ["from"]) !== protectedFields(old, ["from"])
+    )
       throw new Error("A settled payment expense cannot be removed or edited.");
+    if (
+      current.from !== old.from &&
+      next.payments.find((p) => p.id === current.paymentId)?.account !==
+        current.from
+    )
+      throw new Error(
+        "Update the paid expense and request fund account together.",
+      );
   }
   return { ...next, payments };
 }

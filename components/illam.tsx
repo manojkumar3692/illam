@@ -56,6 +56,13 @@ import { fields, labels, type Field } from "@/lib/fields";
 import { authClient } from "@/lib/auth/client";
 import HomeOnboarding from "@/components/home-onboarding";
 import AppInstall from "@/components/app-install";
+import FundAccounts from "@/components/fund-accounts";
+import {
+  normalizeFunds,
+  fundNames,
+  fundName,
+  reassignFundAccount,
+} from "@/lib/fund-accounts";
 import QuickMoneyForm from "@/components/quick-money-form";
 import MaterialWorkspace from "@/components/material-workspace";
 import { materialStock, materialAlerts, materialStatus } from "@/lib/materials";
@@ -150,7 +157,9 @@ export default function Illam() {
   const [mode, setMode] = useState<"demo" | "cloud">("demo");
   const [view, setView] = useState<View>("overview");
   const [stageFilter, setStageFilter] = useState("all");
+  const [fundFilter, setFundFilter] = useState("all");
   const [search, setSearch] = useState("");
+  const [fundRow, setFundRow] = useState<Row | null>(null);
   const [payRow, setPayRow] = useState<Row | null>(null);
   const [reviewRow, setReviewRow] = useState<Row | null>(null);
   const [importOpen, setImportOpen] = useState(false);
@@ -188,9 +197,9 @@ export default function Illam() {
   useEffect(() => {
     try {
       const saved = localStorage.getItem(STORAGE);
-      setProject(saved ? JSON.parse(saved) : demoProject());
+      setProject(normalizeFunds(saved ? JSON.parse(saved) : demoProject()));
     } catch {
-      setProject(demoProject());
+      setProject(normalizeFunds(demoProject()));
       setError("Could not read the saved demo. Showing sample data.");
     }
     const auth = new URLSearchParams(window.location.search).get("auth");
@@ -280,7 +289,12 @@ export default function Illam() {
       result.projects[0];
     setMode("cloud");
     setActive(current || null);
-    setProject(current?.data || emptyProject());
+    setFundFilter("all");
+    setProject(
+      current?.role === "owner"
+        ? normalizeFunds(current.data)
+        : current?.data || emptyProject(),
+    );
     if (current?.role === "owner") {
       const m = await api("members?projectId=" + current.id);
       setMembers(m.members);
@@ -722,6 +736,10 @@ export default function Illam() {
         (section === "stages" ||
           stageFilter === "all" ||
           (r.stageId || "") === stageFilter) &&
+        (section !== "transactions" ||
+          fundFilter === "all" ||
+          r.from === fundFilter ||
+          r.to === fundFilter) &&
         Object.values(r).some((v) =>
           String(v).toLowerCase().includes(search.toLowerCase()),
         ),
@@ -764,6 +782,13 @@ export default function Illam() {
                     <small>
                       {r.category} · {dateLabel(String(r.date))}
                       <span className="stage-label">
+                        {r.kind === "Contribution"
+                          ? "Into " + r.to
+                          : r.kind === "Transfer"
+                            ? r.from + " → " + r.to
+                            : "From " + r.from}
+                      </span>
+                      <span className="stage-label">
                         {stageName(project, r.stageId)}
                       </span>
                     </small>
@@ -801,6 +826,15 @@ export default function Illam() {
                         ? r.from + " → " + r.to
                         : "Paid from " + r.from}
                   </small>
+                  {editable && (
+                    <button
+                      className="text-link"
+                      disabled={busy}
+                      onClick={() => setFundRow(r)}
+                    >
+                      Change fund account
+                    </button>
+                  )}
                   {recordActions(section, r)}
                 </div>
               </details>
@@ -1851,6 +1885,24 @@ export default function Illam() {
                             </>
                           )}
                         </div>
+                        <FundAccounts
+                          project={project}
+                          fmt={fmt}
+                          onSave={save}
+                          busy={busy}
+                        />
+                        <label className="fund-filter">
+                          Show ledger for
+                          <select
+                            value={fundFilter}
+                            onChange={(e) => setFundFilter(e.target.value)}
+                          >
+                            <option value="all">All fund accounts</option>
+                            {fundNames(project).map((a) => (
+                              <option key={a}>{a}</option>
+                            ))}
+                          </select>
+                        </label>
                         <details className="plain-details">
                           <summary>Budget & account balances</summary>
                           <div className="account-balances">
@@ -2331,6 +2383,68 @@ export default function Illam() {
           {notice}
         </div>
       )}
+      {fundRow && (
+        <Modal title="Change fund account" close={() => setFundRow(null)}>
+          <p>
+            {fundRow.party} · {fmt(Number(fundRow.amount))}
+          </p>
+          <p className="field-hint">
+            This only changes which fund account the entry belongs to. The
+            amount, date and total project spending stay the same. The change is
+            recorded in history.
+          </p>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const values = new FormData(e.currentTarget);
+              run(async () => {
+                await save(
+                  reassignFundAccount(
+                    project,
+                    fundRow.id,
+                    String(values.get("from") || ""),
+                    String(values.get("to") || ""),
+                  ),
+                );
+                setFundRow(null);
+              });
+            }}
+          >
+            {fundRow.kind !== "Contribution" && (
+              <label>
+                Paid from account
+                <select
+                  name="from"
+                  required
+                  defaultValue={fundName(fundRow.from)}
+                >
+                  {fundNames(project).map((a) => (
+                    <option key={a}>{a}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {fundRow.kind !== "Expense" && (
+              <label>
+                Receiving account
+                <select name="to" required defaultValue={fundName(fundRow.to)}>
+                  {fundNames(project).map((a) => (
+                    <option key={a}>{a}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <button className="button primary full" disabled={busy}>
+              Save account change
+            </button>
+            {error && (
+              <p className="error-banner" role="alert">
+                {error}
+              </p>
+            )}
+          </form>
+        </Modal>
+      )}
       {payRow && (
         <Modal
           title={
@@ -2369,7 +2483,12 @@ export default function Illam() {
                 );
                 next.payments = next.payments.map((p) =>
                   p.id === payRow.id
-                    ? { ...p, paidDate, paymentReference: reference }
+                    ? {
+                        ...p,
+                        account: String(values.get("account")),
+                        paidDate,
+                        paymentReference: reference,
+                      }
                     : p,
                 );
                 await save(next);
@@ -2379,18 +2498,15 @@ export default function Illam() {
           >
             <label>
               Paid from
-              <input
-                name="account"
-                required
-                defaultValue={payRow.account || "House fund"}
-                list="settlement-accounts"
-              />
+              <select name="account" required defaultValue="">
+                <option value="" disabled>
+                  Choose a fund account
+                </option>
+                {fundNames(project).map((a) => (
+                  <option key={a}>{a}</option>
+                ))}
+              </select>
             </label>
-            <datalist id="settlement-accounts">
-              {Object.keys(accountBalances(project)).map((a) => (
-                <option key={a}>{a}</option>
-              ))}
-            </datalist>
             <label>
               Payment date
               <input
@@ -2462,6 +2578,7 @@ export default function Illam() {
           <ImportExpenses
             existing={project.transactions}
             stages={project.stages}
+            accounts={fundNames(project)}
             onSave={async (rows) => {
               await save({
                 ...project,
@@ -2490,7 +2607,7 @@ export default function Illam() {
                   row={modal.row}
                   defaults={modal.defaults}
                   currency={project.currency}
-                  accounts={Object.keys(accountBalances(project))}
+                  accounts={fundNames(project)}
                 />
               ) : modal.section === "updates" ? (
                 <QuickSiteForm

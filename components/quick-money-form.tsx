@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { fundName } from "@/lib/fund-accounts";
 import { quickItems } from "@/lib/quick-items";
 import { day, type Row } from "@/lib/model";
 export default function QuickMoneyForm({
@@ -17,7 +18,7 @@ export default function QuickMoneyForm({
   const [kind, setKind] = useState(
     String(row?.kind || defaults?.kind || "Expense"),
   );
-  const accountOptions = Array.from(new Set(["House fund", ...accounts]));
+  const accountOptions = Array.from(new Set(["Owner", ...accounts]));
   return (
     <div className="quick-money-form">
       <div className="entry-kind" role="group" aria-label="Entry type">
@@ -116,31 +117,56 @@ export default function QuickMoneyForm({
           value={kind === "Contribution" ? "Funding" : "Transfer"}
         />
       )}
-      {kind === "Transfer" && (
-        <div className="form-two">
+      <div className="form-two" key={kind}>
+        {kind !== "Contribution" && (
           <label>
-            From account
-            <input
+            Paid from fund account
+            <select
               name="from"
-              list="money-accounts"
               required
-              defaultValue={row?.from || "House fund"}
-            />
+              defaultValue={row ? fundName(row.from) : ""}
+            >
+              <option value="" disabled>
+                Choose an account
+              </option>
+              {accountOptions.map((a) => (
+                <option key={a}>{a}</option>
+              ))}
+            </select>
           </label>
+        )}
+        {kind !== "Expense" && (
           <label>
-            To account
-            <input
+            {kind === "Transfer"
+              ? "Transfer to account"
+              : "Add money to account"}
+            <select
               name="to"
-              list="money-accounts"
               required
-              defaultValue={row?.to}
-              placeholder="e.g. Site supervisor"
-            />
+              defaultValue={row ? fundName(row.to) : ""}
+            >
+              <option value="" disabled>
+                Choose an account
+              </option>
+              {accountOptions.map((a) => (
+                <option key={a}>{a}</option>
+              ))}
+            </select>
           </label>
-        </div>
-      )}
+        )}
+        {kind !== "Transfer" && (
+          <input
+            type="hidden"
+            name={kind === "Expense" ? "to" : "from"}
+            value=""
+          />
+        )}
+      </div>
+      <p className="field-hint">
+        Need another account? Add it under Money → Your fund accounts.
+      </p>
       <details className="entry-extra">
-        <summary>Date, account & note</summary>
+        <summary>Date & note</summary>
         <label>
           Date
           <input
@@ -150,28 +176,6 @@ export default function QuickMoneyForm({
             defaultValue={row?.date || day()}
           />
         </label>
-        {kind !== "Transfer" && (
-          <>
-            <label>
-              {kind === "Expense" ? "Paid from" : "Added to"}
-              <input
-                name={kind === "Expense" ? "from" : "to"}
-                list="money-accounts"
-                required
-                defaultValue={
-                  kind === "Expense"
-                    ? row?.from || "House fund"
-                    : row?.to || "House fund"
-                }
-              />
-            </label>
-            <input
-              type="hidden"
-              name={kind === "Expense" ? "to" : "from"}
-              value=""
-            />
-          </>
-        )}
         <label>
           Note (optional)
           <textarea

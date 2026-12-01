@@ -11,6 +11,7 @@ import { stampReviews } from "@/lib/owner-review";
 import { visibleProject } from "@/lib/access";
 import { projectSchema } from "@/lib/validation";
 import { z } from "zod";
+import { normalizeFunds } from "@/lib/fund-accounts";
 export const dynamic = "force-dynamic";
 export async function GET() {
   try {
@@ -22,7 +23,11 @@ export async function GET() {
       {
         projects: projects.map((p) => ({
           ...p,
-          data: visibleProject(p.data, p.role, user.id),
+          data: visibleProject(
+            p.role === "owner" ? normalizeFunds(p.data) : p.data,
+            p.role,
+            user.id,
+          ),
         })),
       },
       { headers: { "Cache-Control": "no-store" } },
@@ -58,6 +63,7 @@ export async function PUT(req: Request) {
     const [previous] = await q`select data from illam_projects where id=${id}`;
     let data;
     try {
+      if (parsed.fundAccounts) previous.data = normalizeFunds(previous.data);
       for (const key of [
         "materials",
         "materialRequests",

@@ -3138,3 +3138,66 @@ summary::-webkit-details-marker {
     font-size: 12px;
   }
 }
+
+.fund-panel {
+  margin: 24px 0;
+  padding: 20px;
+  background: #eef0e7;
+  border-radius: 16px;
+}
+.fund-panel h2 {
+  margin: 0 0 8px;
+  font-size: 21px;
+}
+.fund-panel > p {
+  font-size: 13px;
+  line-height: 1.6;
+}
+.fund-cards {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0;
+}
+.fund-cards article {
+  background: white;
+  border: 1px solid #dde2d4;
+  border-radius: 12px;
+  padding: 16px;
+}
+.fund-cards small {
+  display: block;
+  font-size: 11px;
+  font-weight: 400;
+  color: #64705c;
+  margin-top: 4px;
+}
+.fund-cards dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  font-size: 13px;
+  margin-bottom: 0;
+}
+.fund-cards dd {
+  text-align: right;
+  margin: 0;
+}
+.fund-negative {
+  color: #a33524;
+}
+.fund-panel form {
+  display: flex;
+  gap: 10px;
+  align-items: end;
+}
+.fund-panel label {
+  flex: 1;
+  min-width: 0;
+}
+.fund-panel input {
+  width: 100%;
+  min-height: 44px;
+}
+.fund-panel button {
+  min-height: 44px;
+}
